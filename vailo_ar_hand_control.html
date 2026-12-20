@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VAILO AR — کنترل اجسام با دست</title>
+<style>
+:root{--bg:#08111f;--panel:#101d30;--line:#263b57;--text:#eef6ff;--muted:#9bb0c9;--cyan:#51e2d0;--blue:#6aa9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#193452 0%,#08111f 60%);color:var(--text);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+header{padding:18px 16px 12px;max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:900;letter-spacing:1px;font-size:20px}.brand span{color:var(--cyan)}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+.pill{border:1px solid var(--line);border-radius:30px;padding:8px 11px;color:var(--muted);font-size:12px;white-space:nowrap}
+main{max-width:1100px;margin:auto;padding:8px 16px 28px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px}
+.stage{background:#050a12;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;min-height:300px;aspect-ratio:16/10;box-shadow:0 18px 60px #0007}
+video{display:none}canvas{width:100%;height:100%;display:block;transform:scaleX(-1)}
+.overlay{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
+.status{background:#071321d9;border:1px solid #ffffff22;border-radius:20px;padding:7px 10px;font-size:11px;color:#cde3f7;backdrop-filter:blur(8px)}
+.startcover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(#07132155,#071321cc)}
+.startbox{max-width:360px}.startbox h2{margin:0 0 10px;font-size:22px}.startbox p{color:#b4c6da;font-size:13px;line-height:1.8}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;font-size:13px}
+.primary{background:linear-gradient(135deg,#50e5d1,#6caeff);color:#06121e;box-shadow:0 8px 25px #51e2d044}
+.secondary{background:#1b2b42;color:#dcecff;border:1px solid #314965}
+.sidebar{display:flex;flex-direction:column;gap:12px}.panel{background:linear-gradient(160deg,#122238,#0d192a);border:1px solid var(--line);border-radius:16px;padding:14px}
+.panel h3{margin:0 0 12px;font-size:14px}.hint{font-size:12px;color:var(--muted);line-height:1.8}
+.objects{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.objbtn{padding:9px 3px;border-radius:10px;background:#1a2c43;color:#dbeaff;border:1px solid #304762;font-size:11px}
+.objbtn.active{border-color:var(--cyan);background:#143c43;color:#a8fff1}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{flex:1}
+.tips{display:grid;gap:9px}.tip{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:#b9c9dc;line-height:1.6}.num{width:22px;height:22px;border-radius:7px;background:#1b3c50;color:var(--cyan);display:grid;place-items:center;flex:none;font-weight:bold}
+.footer{max-width:1100px;margin:auto;padding:0 16px 22px;color:#8298b2;font-size:11px;line-height:1.8}
+@media(max-width:760px){main{grid-template-columns:1fr}.stage{aspect-ratio:4/3;min-height:250px}.sidebar{display:grid;grid-template-columns:1fr 1fr}.sidebar .panel:last-child{grid-column:1/-1}header{padding-top:14px}.brand{font-size:17px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">VAILO <span>AR</span></div><div class="sub">کنترل اجسام مجازی با حرکت دست</div></div><div class="pill" id="topStatus">دوربین خاموش</div></header>
+<main>
+<section class="stage">
+ <video id="video" playsinline></video><canvas id="canvas"></canvas>
+ <div class="overlay"><div class="status" id="handStatus">دست: شناسایی نشده</div><div class="status" id="gestureStatus">حرکت: —</div></div>
+ <div class="startcover" id="cover"><div class="startbox"><h2>دنیای مجازی آماده است</h2><p>دوربین را روشن کن، دستت را جلوی دوربین بگیر و با نزدیک کردن انگشت شست و اشاره، شکل‌ها را بگیر و جابه‌جا کن.</p><button class="primary" id="startBtn">روشن کردن دوربین</button></div></div>
+</section>
+<aside class="sidebar">
+ <div class="panel"><h3>افزودن جسم مجازی</h3><div class="objects">
+ <button class="objbtn active" data-type="orb">گوی</button><button class="objbtn" data-type="cube">مکعب</button><button class="objbtn" data-type="ring">حلقه</button>
+ <button class="objbtn" data-type="star">ستاره</button><button class="objbtn" data-type="heart">قلب</button><button class="objbtn" data-type="planet">سیاره</button>
+ </div><p class="hint">روی هر گزینه بزن تا جسم تازه‌ای به صحنه اضافه شود.</p></div>
+ <div class="panel"><h3>ابزارها</h3><div class="actions"><button class="secondary" id="resetBtn">بازنشانی</button><button class="secondary" id="clearBtn">پاک‌کردن</button></div><p class="hint" id="count">اجسام: 4</p></div>
+ <div class="panel"><h3>چطور کنترل کنم؟</h3><div class="tips">
+ <div class="tip"><span class="num">1</span><span>دستت را روبه‌روی دوربین نگه دار.</span></div>
+ <div class="tip"><span class="num">2</span><span>شست و اشاره را به هم نزدیک کن تا جسم انتخاب شود.</span></div>
+ <div class="tip"><span class="num">3</span><span>در حالت pinch دستت را حرکت بده؛ جسم هم حرکت می‌کند.</span></div>
+ <div class="tip"><span class="num">4</span><span>انگشت‌ها را از هم باز کن تا جسم رها شود.</span></div>
+ </div></div>
+</aside>
+</main>
+<div class="footer">پردازش تصویر در مرورگر انجام می‌شود. برای کارکرد دوربین، فایل را با HTTPS یا از طریق localhost باز کن؛ بازکردن مستقیم فایل در بعضی مرورگرها اجازهٔ دوربین نمی‌دهد. برای تشخیص دست، اتصال اینترنت لازم است تا کتابخانه بارگذاری شود.</div>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script>
+const video=document.getElementById('video'),canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const cover=document.getElementById('cover'),topStatus=document.getElementById('topStatus'),handStatus=document.getElementById('handStatus'),gestureStatus=document.getElementById('gestureStatus');
+let camera=null, running=false, objects=[],selected=null,lastPinch=false,handPoint=null,frame=0;
+const W=960,H=600;
+canvas.width=W;canvas.height=H;
+const colors=['#55e6d2','#7baeff','#ffb86b','#d49aff','#ff7b9b'];
+function addObject(type='orb',x= W*(.3+Math.random()*.4),y=H*(.25+Math.random()*.5)){
+ objects.push({type,x,y,r:type==='planet'?49:40,rot:Math.random()*6,phase:Math.random()*6,color:colors[objects.length%colors.length],vx:0,vy:0});
+ updateCount();
+}
+function updateCount(){document.getElementById('count').textContent='اجسام: '+objects.length}
+['orb','cube','ring','star','heart','planet'].forEach((t,i)=>{});
+addObject('orb',280,270);addObject('cube',500,230);addObject('ring',690,340);addObject('star',440,440);
+function drawObject(o){
+ ctx.save();ctx.translate(o.x,o.y);o.rot+=.008;ctx.rotate(o.rot);
+ ctx.shadowColor=o.color;ctx.shadowBlur=22;ctx.lineWidth=5;ctx.strokeStyle=o.color;ctx.fillStyle=o.color+'33';
+ if(o.type==='orb'){let g=ctx.createRadialGradient(-12,-14,2,0,0,42);g.addColorStop(0,'#ffffff');g.addColorStop(.2,o.color);g.addColorStop(1,'#152c49');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,37,0,Math.PI*2);ctx.fill();ctx.strokeStyle=o.color;ctx.stroke();}
+ if(o.type==='cube'){ctx.beginPath();ctx.moveTo(-28,-20);ctx.lineTo(0,-36);ctx.lineTo(29,-20);ctx.lineTo(29,20);ctx.lineTo(0,37);ctx.lineTo(-28,20);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-28,-20);ctx.lineTo(0,-2);ctx.lineTo(29,-20);ctx.moveTo(0,-2);ctx.lineTo(0,37);ctx.stroke();}
+ if(o.type==='ring'){ctx.beginPath();ctx.ellipse(0,0,39,23,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,39,23,Math.PI/2,0,Math.PI*2);ctx.stroke();}
+ if(o.type==='star'){ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?17:39;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke();}
+ if(o.type==='heart'){ctx.beginPath();ctx.moveTo(0,32);ctx.bezierCurveTo(-55,-3,-34,-40,0,-15);ctx.bezierCurveTo(34,-40,55,-3,0,32);ctx.fill();ctx.stroke();}
+ if(o.type==='planet'){ctx.beginPath();ctx.arc(0,0,29,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,51,15,-.3,0,Math.PI*2);ctx.stroke();}
+ ctx.restore();
+}
+function render(){
+ ctx.clearRect(0,0,W,H);
+ if(video.readyState>=2){ctx.save();ctx.translate(W,0);ctx.scale(-1,1);ctx.drawImage(video,0,0,W,H);ctx.restore();ctx.fillStyle='#06101b44';ctx.fillRect(0,0,W,H);}
+ else {let g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#102b46');g.addColorStop(1,'#080f1c');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#9bb0c9';ctx.font='22px Tahoma';ctx.textAlign='center';ctx.fillText('VAILO AR  •  دوربین را روشن کن',W/2,H/2);}
+ // grid
+ ctx.save();ctx.strokeStyle='#8ccfff18';ctx.lineWidth=1;for(let x=0;x<W;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore();
+ objects.forEach(o=>{drawObject(o);if(o===selected){ctx.save();ctx.strokeStyle='#ffffffaa';ctx.setLineDash([6,6]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y,o.r+13,0,Math.PI*2);ctx.stroke();ctx.restore();}});
+ if(handPoint){ctx.save();ctx.strokeStyle=lastPinch?'#50f2d2':'#ffe28a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(handPoint.x,handPoint.y,lastPinch?15:9,0,Math.PI*2);ctx.stroke();ctx.restore();}
+ requestAnimationFrame(render);
+}
+render();
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function onResults(results){
+ if(!results.multiHandLandmarks||!results.multiHandLandmarks.length){handPoint=null;handStatus.textContent='دست: شناسایی نشده';gestureStatus.textContent='حرکت: —';lastPinch=false;selected=null;return;}
+ const lm=results.multiHandLandmarks[0],thumb=lm[4],index=lm[8];
+ // Camera image and canvas are mirrored; convert normalized coords to canvas display coordinates.
+ const x=(1-(thumb.x+index.x)/2)*W,y=((thumb.y+index.y)/2)*H;
+ const pinch=distance(thumb,index)<.065;
+ handPoint={x,y};handStatus.textContent='دست: شناسایی شد';gestureStatus.textContent=pinch?'حرکت: گرفتن جسم':'حرکت: دست آزاد';
+ if(pinch&&!lastPinch){
+   selected=null;let best=1e9;
+   for(const o of objects){let d=Math.hypot(o.x-x,o.y-y);if(d<o.r+45&&d<best){best=d;selected=o;}}
+ }
+ if(pinch&&selected){selected.x=x;selected.y=y;}
+ if(!pinch&&lastPinch)selected=null;
+ lastPinch=pinch;
+}
+let hands;
+async function start(){
+ const btn=document.getElementById('startBtn');btn.disabled=true;btn.textContent='در حال اتصال...';
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('این مرورگر یا آدرس از دوربین پشتیبانی نمی‌کند. از HTTPS یا localhost استفاده کن.');
+  hands=new Hands({locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+  hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});
+  hands.onResults(onResults);
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:600}},audio:false});
+  video.srcObject=stream;await video.play();
+  camera=new Camera(video,{onFrame:async()=>{if(hands)await hands.send({image:video})},width:960,height:600});
+  camera.start();running=true;cover.style.display='none';topStatus.textContent='دوربین روشن';topStatus.style.color='#65f0d7';
+ }catch(e){alert('نتوانستم دوربین را روشن کنم: '+e.message);btn.disabled=false;btn.textContent='تلاش دوباره';}
+}
+document.getElementById('startBtn').addEventListener('click',start);
+document.querySelectorAll('.objbtn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.objbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');addObject(b.dataset.type);}));
+document.getElementById('resetBtn').addEventListener('click',()=>{objects=[];addObject('orb',280,270);addObject('cube',500,230);addObject('ring',690,340);addObject('star',440,440);selected=null;});
+document.getElementById('clearBtn').addEventListener('click',()=>{objects=[];selected=null;updateCount();});
+</script>
+</body></html>
